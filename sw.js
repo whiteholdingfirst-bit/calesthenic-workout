@@ -1,7 +1,7 @@
 /* Calesthenic workout — service worker: installabile e utilizzabile senza rete.
    Prima la rete, la copia salvata solo se la rete manca (stessa scelta di Brain Time: con
    "prima la copia" basta dimenticare di cambiare la versione e si resta indietro per sempre). */
-var VERSIONE = "calesthenic-2026-12-10-0611";
+var VERSIONE = "calesthenic-2026-12-10-0631";
 var FILE = ["./", "./index.html", "./installa.html", "./manifest.webmanifest", "./thumbs.jpg", "./icona.svg", "./icone/icona-192.png", "./icone/icona-512.png", "./icone/icona-180.png"];
 self.addEventListener("install", function(e){ e.waitUntil(caches.open(VERSIONE).then(function(c){ return c.addAll(FILE); }).then(function(){ return self.skipWaiting(); })); });
 self.addEventListener("activate", function(e){ e.waitUntil(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k !== VERSIONE; }).map(function(k){ return caches.delete(k); })); }).then(function(){ return self.clients.claim(); })); });
