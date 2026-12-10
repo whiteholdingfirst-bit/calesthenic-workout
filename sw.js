@@ -3,7 +3,7 @@
    "prima la copia" basta dimenticare di cambiare la versione e si resta indietro per sempre).
    cache: "no-cache" perche' GitHub Pages manda max-age=600: senza, per dieci minuti dopo un
    deploy la "rete" rispondeva dalla cache HTTP del telefono e la app sembrava non aggiornarsi. */
-var VERSIONE = "calesthenic-2026-12-10-0706";
+var VERSIONE = "calesthenic-2026-12-10-0712";
 var FILE = ["./", "./index.html", "./installa.html", "./manifest.webmanifest", "./thumbs.jpg", "./icona.svg", "./icone/icona-192.png", "./icone/icona-512.png", "./icone/icona-180.png"];
 self.addEventListener("install", function(e){ e.waitUntil(caches.open(VERSIONE).then(function(c){ return c.addAll(FILE.map(function(f){ return new Request(f, {cache: "no-cache"}); })); }).then(function(){ return self.skipWaiting(); })); });
 self.addEventListener("activate", function(e){ e.waitUntil(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k !== VERSIONE; }).map(function(k){ return caches.delete(k); })); }).then(function(){ return self.clients.claim(); })); });
