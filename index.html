@@ -350,12 +350,11 @@ svg.wchart text{font:13px var(--text);fill:var(--muted)}
 .tot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:2px solid var(--line);padding-top:10px;margin-top:4px;font-size:.88rem}
 .tot b{font-variant-numeric:tabular-nums}
 .a-win{font-size:.84rem;color:var(--muted);margin:0 0 10px}
-.fg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:10px}
+.fg{display:grid;gap:10px;margin:10px 0 14px}
 .fg label{display:grid;gap:4px;font-size:.78rem;color:var(--muted)}
 .fg .np{display:grid;gap:4px;font-size:.78rem;color:var(--muted)}
-.fg .np .row{gap:4px}
-.fg .np .chip{padding:0;width:40px;min-height:40px}
-@media (max-width:420px){.fg{grid-template-columns:1fr}}
+.fg .np .row{gap:4px;flex-wrap:wrap}
+.fg .np .chip{padding:8px 10px;min-height:36px;font-size:.8rem;text-transform:none}
 .meal li b small{font:500 .78rem var(--text);color:var(--accent);margin-left:6px}
 .meal li .mine{font:600 .66rem/1 var(--text);font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:999px;background:var(--new-soft);color:var(--new);margin-left:6px;vertical-align:middle}
 
@@ -1712,7 +1711,7 @@ function foodBox(f, ds){
     d.querySelectorAll(".mbar i")[i].style.width = (100 * g * k / sum) + "%";
     const r = document.createElement("div"); r.className = "mac " + cl; r.innerHTML = "<span></span><b></b><small></small>";
     r.querySelector("span").textContent = n; r.querySelector("b").textContent = g + " g"; r.querySelector("small").textContent = Math.round(100 * g * k / sum) + "% delle kcal"; mc.appendChild(r); });
-  const omad = metodo(ds).id === "omad" || (nutri[ds] && nutri[ds].pasti === 1);
+  const omad = metodo(ds).id === "omad" || (nutri[ds] && pastiPer(metodo(ds), nutri[ds]).length === 1);
   d.querySelector(".fx").textContent = "Basale " + f.bmr.toLocaleString("it-IT") + " kcal · consumo stimato " + f.tdee.toLocaleString("it-IT")
     + (f.ex ? " (allenamento " + f.ex + " kcal in " + f.exMin + "'" + (f.rpeMissing ? ", RPE 7 ipotizzato finché non lo inserisci" : "") + ")" : " (giorno senza allenamento registrato)")
     + (f.passi ? " · passi +" + f.passi + " kcal" : "")
@@ -1878,12 +1877,22 @@ function macroFor(kcal, w, m, training){
   if (C < 60){ F = Math.round(0.6 * w); C = Math.max(40, Math.round((kcal - P * 4 - F * 9) / 4)); }
   return {P, C, F};
 }
-/* da uno a cinque pasti: orari e quote. Finestra normale 7:30-20:00; digiuno 16:8 (e OMAD con più di un pasto) 12:30-19:30 */
-const PASTI_STD = {1: [["Pasto unico", "19:00", 1]], 2: [["Pranzo", "13:00", .45], ["Cena", "20:00", .55]], 3: [["Colazione", "7:30", .25], ["Pranzo", "13:00", .40], ["Cena", "20:00", .35]],
-  4: [["Colazione", "7:30", .25], ["Pranzo", "13:00", .35], ["Spuntino", "17:00", .10], ["Cena", "20:00", .30]], 5: [["Colazione", "7:30", .25], ["Spuntino", "10:30", .10], ["Pranzo", "13:00", .30], ["Spuntino", "17:00", .10], ["Cena", "20:00", .25]]};
-const PASTI_IF = {1: [["Pasto unico", "19:00", 1]], 2: [["Pranzo", "12:30", .45], ["Cena", "19:30", .55]], 3: [["Pranzo", "12:30", .40], ["Spuntino", "16:00", .15], ["Cena", "19:30", .45]],
-  4: [["Pranzo", "12:30", .35], ["Spuntino", "15:00", .12], ["Spuntino", "17:00", .13], ["Cena", "19:30", .40]], 5: [["Pranzo", "12:30", .30], ["Spuntino", "14:30", .12], ["Spuntino", "16:00", .12], ["Spuntino", "17:30", .12], ["Cena", "19:30", .34]]};
-function pastiPer(m, n){ n = Math.min(5, Math.max(1, n || m.pasti.length)); const t = (m.id === "if168" || m.id === "omad") ? PASTI_IF : PASTI_STD; return t[n].map(x => ({n: x[0], ora: x[1], q: x[2]})); }
+/* i pasti si scelgono uno per uno fra sei (10 dic 2026): ogni pasto ha un orario, un'etichetta corta e un peso;
+   le quote sono i pesi dei pasti scelti riportati a 1. Nel digiuno 16:8 (e OMAD con più di un pasto) gli orari si stringono nella finestra 12:30-19:30 */
+const SLOT = [{id: "col", n: "Colazione", b: "colazione", ora: "7:30", w: .25}, {id: "spm", n: "Spuntino del mattino", b: "spuntino mattina", ora: "10:30", w: .10},
+  {id: "pra", n: "Pranzo", b: "pranzo", ora: "13:00", w: .35}, {id: "spp", n: "Spuntino del pomeriggio", b: "spuntino pomeriggio", ora: "17:00", w: .10},
+  {id: "cen", n: "Cena", b: "cena", ora: "20:00", w: .30}, {id: "sps", n: "Spuntino serale", b: "spuntino serale", ora: "22:00", w: .08}];
+const ORE_IF = {1: ["19:00"], 2: ["12:30", "19:30"], 3: ["12:30", "16:00", "19:30"], 4: ["12:30", "15:00", "17:00", "19:30"], 5: ["12:30", "14:30", "16:00", "17:30", "19:30"], 6: ["12:30", "14:00", "15:30", "17:00", "18:30", "19:30"]};
+// i pasti predefiniti del metodo, tradotti in slot (dai nomi e dagli orari della tabella METODI)
+function slotDiMetodo(m){ const out = m.pasti.map(p => p.n === "Colazione" ? "col" : p.n === "Pranzo" ? "pra" : /Spuntino/.test(p.n) ? (p.ora < "12" ? "spm" : p.ora >= "20" ? "sps" : "spp") : "cen"); return out.filter((x, i) => out.indexOf(x) === i); }
+// i giorni salvati prima avevano solo il numero dei pasti: si traduce nella vecchia composizione
+const SLOT_DA_N = {1: ["cen"], 2: ["pra", "cen"], 3: ["col", "pra", "cen"], 4: ["col", "pra", "spp", "cen"], 5: ["col", "spm", "pra", "spp", "cen"]};
+function slotDi(m, g){ const ids = g && Array.isArray(g.slot) && g.slot.length ? g.slot : g && g.pasti ? SLOT_DA_N[Math.min(5, Math.max(1, g.pasti))] : slotDiMetodo(m); return SLOT.map(x => x.id).filter(id => ids.includes(id)); }
+function pastiPer(m, g){
+  const ids = slotDi(m, g), sl = SLOT.filter(x => ids.includes(x.id)), sum = sl.reduce((a, x) => a + x.w, 0), iff = m.id === "if168" || m.id === "omad", ore = ORE_IF[sl.length] || ORE_IF[6];
+  if (sl.length === 1) return [{n: ids[0] === "cen" ? "Pasto unico" : sl[0].n, ora: iff || ids[0] === "cen" ? "19:00" : sl[0].ora, q: 1}];
+  return sl.map((x, i) => ({n: x.n, ora: iff ? ore[i] : x.ora, q: Math.round(1000 * x.w / sum) / 1000}));
+}
 function dispensa(ds){
   const m = metodo(ds), no = new Set(prof && prof.evita || []), all = new Set(prof && prof.intoll || []);
   return CIBO.filter(f => !no.has(f.id) && !f.tag.some(t => all.has(t) || m.escl.includes(t)));
@@ -1933,7 +1942,7 @@ function pasto(i, tgt, seed, isCol, isSnack, pool, must, q){
 function planFor(ds){
   const L = logs[ds] && !logs[ds].draft ? logs[ds] : null, f = foodFor(ds, L); if (!f) return null;
   const g = nutri[ds] || {}, m = metodo(ds), pool = dispensa(ds), seed = Math.floor(parse(ds).getTime() / 864e5) % 9973;
-  const pasti = pastiPer(m, g.pasti), must = (g.cibi || []).map(id => CIBOX[id]).filter(x => x && pool.includes(x)), per = assegna(must, pasti);
+  const pasti = pastiPer(m, g), must = (g.cibi || []).map(id => CIBOX[id]).filter(x => x && pool.includes(x)), per = assegna(must, pasti);
   const meals = pasti.map((p, i) => { const isCol = p.n === "Colazione", isSnack = /Spuntino/.test(p.n);
     return Object.assign({n: p.n, ora: p.ora}, pasto(i, {P: f.P * p.q, C: f.C * p.q, F: f.F * p.q}, seed, isCol, isSnack, pool, per[i], p.q)); });
   const tot = meals.reduce((a, x) => { a.P += x.m.P; a.C += x.m.C; a.F += x.m.F; a.kcal += x.kcal; return a; }, {P: 0, C: 0, F: 0, kcal: 0});
@@ -1967,21 +1976,21 @@ async function salvaGiorno(ds, rec){
   if (!db) return;
   try { await db.doc("corpo/giorno-" + ds).set(rec); } catch(e){ const n = $("a_msg"); if (n) n.textContent = "Scelte non salvate: controlla di avere accesso in modifica."; }
 }
-/* la card delle scelte del giorno: alimenti che hai in casa, metodo di oggi, numero di pasti */
+/* la card delle scelte del giorno: alimenti che hai in casa, metodo di oggi, quali pasti */
 function formGiorno(ds){
   const g = nutri[ds], m = metodo(ds), card = document.createElement("div"); card.className = "card";
   if (g && !aForm.open){
     const names = (g.cibi || []).map(id => CIBOX[id] && CIBOX[id].n).filter(Boolean);
     card.innerHTML = '<header><h3 style="font:800 1.05rem/1.1 var(--display);text-transform:uppercase;margin:0">Le scelte di questo giorno</h3><button class="btn ghost" type="button">Cambia</button></header><p class="muted" style="margin:0;font-size:.9rem"></p>';
-    card.querySelector("p").textContent = (names.length ? "Con " + names.join(", ") : "Nessun alimento scelto, fa tutto il piano") + " · " + m.n + " · " + pastiPer(m, g.pasti).length + " pasti.";
-    card.querySelector("button").addEventListener("click", () => { aForm = {open: true, cibi: (g.cibi || []).slice(), met: g.metodo || "", np: g.pasti || 0}; renderCibo(); });
+    card.querySelector("p").textContent = (names.length ? "Con " + names.join(", ") : "Nessun alimento scelto, fa tutto il piano") + " · " + m.n + " · " + SLOT.filter(x => slotDi(m, g).includes(x.id)).map(x => x.b).join(", ") + ".";
+    card.querySelector("button").addEventListener("click", () => { aForm = {open: true, cibi: (g.cibi || []).slice(), met: g.metodo || "", slot: slotDi(m, g)}; renderCibo(); });
     return card;
   }
-  const base = metodo(), pool = dispensa(ds), np = aForm.np || pastiPer(MET[aForm.met] || base, 0).length;
+  const base = metodo(), pool = dispensa(ds), mForm = MET[aForm.met] || base; if (!aForm.slot) aForm.slot = slotDiMetodo(mForm);
   card.innerHTML = '<span class="eyebrow">Prima del piano</span><h3 style="font:800 1.15rem/1.1 var(--display);text-transform:uppercase;margin:4px 0 6px">Che cosa hai in casa, o che cosa ti va?</h3>'
     + '<p class="muted" style="margin:0 0 10px;font-size:.9rem">Scegli tre o quattro alimenti: il piano del giorno li usa per primi e completa il resto. In fondo ci sono gli sgarri: se ne scegli uno entra con una porzione normale e il resto della giornata gli fa spazio.</p>'
     + '<details class="dd" id="a_cibi"><summary></summary><div class="opts" id="a_cibi_o"></div></details>'
-    + '<div class="fg"><label>Metodo per questo giorno<select id="a_met"></select></label><div class="np"><span>Quanti pasti</span><div class="row" id="a_np"></div></div></div>'
+    + '<div class="fg"><label>Metodo per questo giorno<select id="a_met"></select></label><div class="np"><span>Quali pasti</span><div class="row" id="a_np"></div></div></div>'
     + '<div class="act"><button class="btn" type="button" id="a_go">Proponi il piano</button><button class="btn ghost" type="button" id="a_skip">Fai tu, senza scelte</button><span class="muted" id="a_msg" style="font-size:.82rem" aria-live="polite"></span></div>';
   const ord = ["prot", "carb", "fat", "veg", "fruit", "col", "sgarro"];
   const o = card.querySelector("#a_cibi_o"); let lastG = null;
@@ -1992,9 +2001,11 @@ function formGiorno(ds){
       aForm.cibi = c.checked ? aForm.cibi.concat([f.id]) : aForm.cibi.filter(x => x !== f.id); card.querySelector("#a_msg").textContent = ""; ddLabel("a_cibi"); });
     l.append(c, document.createTextNode(f.n)); o.appendChild(l); });
   const sel = card.querySelector("#a_met"); sel.innerHTML = '<option value="">Come nel profilo (' + base.n + ')</option>' + METODI.map(x => '<option value="' + x.id + '">' + x.n + "</option>").join(""); sel.value = aForm.met;
-  sel.addEventListener("change", () => { aForm.met = sel.value; aForm.np = 0; renderCibo(); });
-  const npb = card.querySelector("#a_np"); [1, 2, 3, 4, 5].forEach(n => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = n; b.setAttribute("aria-pressed", String(n === np)); b.setAttribute("aria-label", n + (n === 1 ? " pasto" : " pasti")); b.addEventListener("click", () => { aForm.np = n; renderCibo(); }); npb.appendChild(b); });
-  const rec = () => ({data: ds, cibi: aForm.cibi.slice(), metodo: aForm.met || null, pasti: np, aggiornato: new Date().toISOString()});
+  sel.addEventListener("change", () => { aForm.met = sel.value; aForm.slot = null; renderCibo(); });
+  // un chip per pasto, si accendono e si spengono; almeno uno resta sempre acceso
+  const npb = card.querySelector("#a_np"); SLOT.forEach(x => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = x.b; const on = aForm.slot.includes(x.id); b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("click", () => { if (on && aForm.slot.length === 1){ card.querySelector("#a_msg").textContent = "Almeno un pasto."; return; } aForm.slot = on ? aForm.slot.filter(i => i !== x.id) : aForm.slot.concat([x.id]); card.querySelector("#a_msg").textContent = ""; renderCibo(); }); npb.appendChild(b); });
+  const rec = () => ({data: ds, cibi: aForm.cibi.slice(), metodo: aForm.met || null, slot: SLOT.map(x => x.id).filter(id => aForm.slot.includes(id)), pasti: aForm.slot.length, aggiornato: new Date().toISOString()});
   card.querySelector("#a_go").addEventListener("click", () => { if (!aForm.cibi.length){ card.querySelector("#a_msg").textContent = "Scegli almeno un alimento, oppure usa \"Fai tu\"."; return; } salvaGiorno(ds, rec()); });
   card.querySelector("#a_skip").addEventListener("click", () => { aForm.cibi = []; salvaGiorno(ds, rec()); });
   setTimeout(() => ddLabel("a_cibi"), 0);
