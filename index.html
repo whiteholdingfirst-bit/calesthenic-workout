@@ -2044,4 +2044,6 @@ async function connect(){
 </script>
 <script>
 if ('serviceWorker' in navigator) window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+// quando un service worker nuovo prende il controllo (versione nuova pubblicata), la pagina si ricarica da sola: una volta, mai al primo avvio
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', function(){ if (!window.__ric){ window.__ric = true; location.reload(); } });
 </script>
