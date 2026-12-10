@@ -163,6 +163,11 @@ details p{margin:6px 0 0;font-size:.9rem}
 .ex .sp{font-size:.84rem;color:var(--muted);font-variant-numeric:tabular-nums}
 h4.fase{font:700 .72rem/1 var(--text);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:14px 0 2px}
 h4.fase+.ex{border-top:0}
+.mobhead{display:flex;align-items:center;gap:12px;margin:12px 0 0;padding:12px 0;border-top:1px solid var(--line)}
+.mobhead input{width:26px;height:26px;flex:none}
+.mobhead label{display:flex;flex-direction:column;gap:3px;cursor:pointer}
+.mobhead b{font:700 .72rem/1 var(--text);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.mobhead span{font-size:.84rem;color:var(--muted)}
 .ex .ld{grid-column:2;max-width:16rem;font-size:.88rem;padding:8px 10px;min-height:40px}
 .timer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--accent-soft)}
 .clock{font:800 2rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
@@ -932,6 +937,8 @@ function mobItems(t){ return (MOB_GEN[t] || MOB_GEN.total).map(n => { const x = 
 function weekDays(ds){ const d = parse(ds), mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay()+6)%7));
   return [...Array(7)].map((_, i) => { const x = new Date(mon); x.setDate(mon.getDate()+i); return iso(x); }); }
 const doneN = L => (L.items || []).filter(i => i.done).length;
+// la mobilita' e' opzionale: conta negli esercizi del giorno solo se e' stata aperta (L.mob)
+function conteggio(L){ const it = (L.items || []).filter(i => i.fase !== "mob" || L.mob); return {n: it.filter(i => i.done).length, tot: it.length}; }
 // sessione prevista dal programma per quel giorno della settimana (venerdì: riposo)
 function suggest(ds){ return ["dom","lun","mar","mer","gio","ven","sab"][parse(ds).getDay()]; }
 function current(){
@@ -943,7 +950,7 @@ function current(){
 function persist(L){
   const prev = logs[day] && !logs[day].draft ? logs[day] : {};
   if (prev.chiuso) return;
-  const T0 = {}; ["inizio","fine","durata","chiuso","tipo","ob","min","sid","rpe"].forEach(k => { const v = k in L ? L[k] : (k in prev ? prev[k] : (logs[day] || {})[k]); if (v !== undefined && v !== null) T0[k] = v; });
+  const T0 = {}; ["inizio","fine","durata","chiuso","tipo","ob","min","sid","rpe","mob"].forEach(k => { const v = k in L ? L[k] : (k in prev ? prev[k] : (logs[day] || {})[k]); if (v !== undefined && v !== null) T0[k] = v; });
   const body = Object.assign(T0, {data: day, base: L.base, items: L.items.map(i => { const o = {n: i.n, s: i.s || "", r: i.r || "", p: i.p || "", src: i.src || "", done: !!i.done, load: i.load || ""}; if (i.fase) o.fase = i.fase; return o; }), aggiornato: new Date().toISOString()});
   logs[day] = body; renderDay();
   if (!db){ const n = $("d_note"); n.textContent = "Non salvato: apri la pagina su claude.ai con il tuo account."; n.hidden = false; return; }
@@ -969,7 +976,7 @@ function renderHero(L, s, ci){
   dd.querySelector("span").textContent = ci.txt + (ci.w === 4 ? " · volume -30%, RPE 6-7" : ci.w === 8 ? " · volume -40%" : "");
   top.append(nav("‹", -1, "Giorno precedente"), dd, nav("›", 1, "Giorno successivo"));
   const se = document.createElement("div"); se.className = "hero-sess";
-  const n = doneN(L), tot = L.items.length, riposo = L.base === "ven" && !tot;
+  const {n, tot} = conteggio(L), riposo = L.base === "ven" && !tot;
   const ey = document.createElement("span"); ey.className = "eyebrow";
   ey.textContent = L.chiuso ? "Allenamento chiuso" : L.inizio ? "In corso" : riposo ? "Riposo" : L.base === suggest(day) ? "Sessione da programma" : L.base === "gen" ? "Allenamento nuovo" : L.base === "ses" ? "Sessione pronta" : "Sessione scelta";
   const h2 = document.createElement("h2"); h2.textContent = riposo ? S.ven.t : s.t;
@@ -1006,7 +1013,7 @@ function renderDay(){
   const ci = cycleInfo(day);
   const wk = $("d_week"); wk.innerHTML = "";
   weekDays(day).forEach(ds => {
-    const L = logs[ds] && !logs[ds].draft ? logs[ds] : null, n = L ? doneN(L) : 0, t = L ? L.items.length : 0, x = parse(ds);
+    const L = logs[ds] && !logs[ds].draft ? logs[ds] : null, cc = L ? conteggio(L) : {n: 0, tot: 0}, n = cc.n, t = cc.tot, x = parse(ds);
     const b = document.createElement("button"); b.type = "button";
     b.className = "wd" + (ds === day ? " sel" : "") + (n ? (n >= t ? " full" : " part") : "");
     b.innerHTML = x.toLocaleDateString("it-IT",{weekday:"short"}).slice(0,3) + "<b>" + (n ? n+"/"+t : x.getDate()) + "</b>";
@@ -1023,16 +1030,26 @@ function renderDay(){
   const s = L.base === "gen" ? genMeta(L) : L.base === "ses" ? sesMeta(L) : S[L.base], card = $("d_card"); card.innerHTML = "";
   renderHero(L, s, ci);
   if (s.w){ const p = document.createElement("p"); p.className = "muted"; p.style.margin = "0"; p.textContent = s.w; card.appendChild(p); }
-  const n = doneN(L), tot = L.items.length;
+  const {n, tot} = conteggio(L);
   const prog = document.createElement("div"); prog.innerHTML = '<div class="bar"><i></i></div><span class="muted" style="font-size:.84rem"></span>';
   prog.querySelector("i").style.width = (tot ? 100*n/tot : 0)+"%";
   prog.querySelector("span").textContent = !tot ? "Nessun esercizio" : n === tot ? "Sessione completata" : n+" di "+tot+" esercizi fatti";
   card.appendChild(prog);
-  const conMob = L.items.some(i => i.fase === "mob"); let faseVista = null;
+  const nMob = L.items.filter(i => i.fase === "mob").length, conMob = nMob > 0, mobOn = !!L.mob; let faseVista = null;
+  if (conMob){ // la mobilita' e' opzionale: chiusa finche' non la spunti, e solo allora gli esercizi contano
+    const h = document.createElement("div"); h.className = "mobhead";
+    const ck = document.createElement("input"); ck.type = "checkbox"; ck.id = "mob_on_" + day; ck.checked = mobOn; ck.disabled = !!L.chiuso;
+    const lb = document.createElement("label"); lb.htmlFor = ck.id; lb.innerHTML = "<b></b><span></span>";
+    lb.querySelector("b").textContent = "Mobilità · 5-8' · opzionale"; lb.querySelector("span").textContent = mobOn ? nMob + " esercizi, sotto" : nMob + " esercizi: spunta per aprirli";
+    ck.addEventListener("change", () => { const v = ck.checked;
+      if (L.draft || !L.items.some(i => i.done || i.load)){ logs[day] = Object.assign({}, L, {mob: v, draft: true}); renderDay(); } else persist(Object.assign({}, L, {mob: v})); });
+    h.append(ck, lb); card.appendChild(h);
+  }
   L.items.forEach((e, i) => {
     const fase = e.fase === "mob" ? "mob" : "main";
-    if (conMob && fase !== faseVista){ faseVista = fase; const h = document.createElement("h4"); h.className = "fase";
-      h.textContent = fase === "mob" ? "Mobilità · 5-8'" : "Allenamento"; card.appendChild(h); }
+    if (fase === "mob" && !mobOn) return;
+    if (conMob && mobOn && fase !== faseVista){ faseVista = fase; const h = document.createElement("h4"); h.className = "fase";
+      h.textContent = fase === "mob" ? "Mobilità" : "Allenamento"; card.appendChild(h); }
     const row = document.createElement("div"); row.className = "ex" + (e.done ? " done" : "") + (fase === "mob" ? " mob" : "");
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "cb_"+day+"_"+i; cb.checked = !!e.done;
     const lab = document.createElement("label"); lab.htmlFor = cb.id;
