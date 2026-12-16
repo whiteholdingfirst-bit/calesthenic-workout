@@ -183,6 +183,7 @@ h4.fase+.ex{border-top:0}
 .addbox{margin-top:12px;display:grid;gap:6px;margin-inline:-10px}
 @media (min-width:700px){.addbox{margin-inline:-14px}}
 .addbox input{width:100%}
+.addbox .row select{flex:1 1 44%;min-width:0;padding-inline:8px}
 .results{display:grid;gap:6px}
 .results.scroll{max-height:min(75vh,46rem);overflow-y:auto;padding-right:2px;border:1px solid var(--line);border-radius:12px;padding:6px}
 .rh{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 4px 2px;position:sticky;top:-6px;background:var(--surface)}
@@ -1108,24 +1109,27 @@ function renderDay(){
     if (pk.open){
       const key = n => norm(n.replace(/\s*\([^)]*\)/g, "")).replace(/\s+/g, " ").trim();
       const have = new Set(L.items.map(i => key(i.n))), pool = [], seen = new Map();
-      DATA.forEach(x => { const o = {n: x.n, s: x.d || "", r: "", p: "", src: "bacheca", c: x.c, mm: x.mm, ph: x.ph, pa: x.pa, lv: x.lv, from: x.s === "V" ? "App" : x.s === "F" ? "Nuovo" : "Bacheca"}; seen.set(key(x.n), o); pool.push(o); });
+      DATA.forEach(x => { const o = {n: x.n, s: x.d || "", r: "", p: "", src: "bacheca", c: x.c, e: x.e, mm: x.mm, ph: x.ph, pa: x.pa, lv: x.lv, from: x.s === "V" ? "App" : x.s === "F" ? "Nuovo" : "Bacheca"}; seen.set(key(x.n), o); pool.push(o); });
       PICK.forEach(k => itemsOf(k, day).forEach(e => { const kk = key(e.n);
         if (seen.has(kk)){ const t = seen.get(kk); if (t.from === "Bacheca") Object.assign(t, {n: e.n, s: e.s, r: e.r, p: e.p, src: e.src, from: LBL[k]}); return; }
         const o = Object.assign({}, e, {c: guessCat(e.n), from: LBL[k]}); seen.set(kk, o); pool.push(o); }));
-      pool.forEach(x => { x.m = muscles(x.n, x.c, x.mm); if (x.ph == null) x.ph = phOf(x.n); });
+      pool.forEach(x => { x.m = muscles(x.n, x.c, x.mm); if (x.ph == null) x.ph = phOf(x.n); if (!x.e) x.e = guessEq(x.n); });
       const q = document.createElement("input"); q.type = "search"; q.id = "d_q"; q.value = pk.q; q.placeholder = "Cerca per nome, categoria o muscolo"; q.setAttribute("aria-label", "Cerca un esercizio"); q.autocomplete = "off";
       const fr = document.createElement("div"); fr.className = "row";
       const sc = document.createElement("select"); sc.id = "d_qc"; sc.setAttribute("aria-label", "Categoria");
       sc.innerHTML = '<option value="">Tutte le categorie</option>' + CATS.map(c => '<option>'+c+'</option>').join(""); sc.value = pk.c;
       const sm = document.createElement("select"); sm.id = "d_qm"; sm.setAttribute("aria-label", "Muscolo");
       sm.innerHTML = '<option value="">Tutti i muscoli</option>' + MUSCLES.map(m => '<option>'+m+'</option>').join(""); sm.value = pk.m;
-      fr.append(sc, sm);
+      // filtro per attrezzo (16 dic 2026): gli attrezzi dell'archivio, i più usati in cima
+      const se = document.createElement("select"); se.id = "d_qe"; se.setAttribute("aria-label", "Attrezzo");
+      se.innerHTML = '<option value="">Tutti gli attrezzi</option>' + EQ_ORD.map(e => '<option>'+e+'</option>').join(""); se.value = pk.e;
+      fr.append(sc, sm, se);
       const cnt = document.createElement("div"); cnt.className = "muted"; cnt.style.fontSize = ".8rem";
       const res = document.createElement("div"); res.className = "results scroll";
       const draw = () => {
         const words = norm(pk.q.trim()).split(/\s+/).filter(Boolean);
-        const hits = pool.filter(x => !have.has(key(x.n)) && (!pk.c || x.c === pk.c) && (!pk.m || x.m.includes(pk.m))
-          && words.every(w => norm(x.n + " " + x.c + " " + x.m.join(" ")).includes(w)))
+        const hits = pool.filter(x => !have.has(key(x.n)) && (!pk.c || x.c === pk.c) && (!pk.m || x.m.includes(pk.m)) && (!pk.e || x.e.includes(pk.e))
+          && words.every(w => norm(x.n + " " + x.c + " " + x.m.join(" ") + " " + x.e.join(" ")).includes(w)))
           .sort((a, b) => a.c === b.c ? a.n.localeCompare(b.n, "it") : CATS.indexOf(a.c) - CATS.indexOf(b.c));
         cnt.textContent = hits.length + (hits.length === 1 ? " esercizio" : " esercizi");
         res.innerHTML = "";
@@ -1135,7 +1139,7 @@ function renderDay(){
           if (x.c !== lastC){ lastC = x.c; const h = document.createElement("div"); h.className = "rh"; h.textContent = x.c || "Altro"; res.appendChild(h); }
           const b = document.createElement("div"); b.className = "hit"; b.setAttribute("role", "button"); b.tabIndex = 0;
           b.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); b.click(); } });
-          const n1 = document.createElement("b"); n1.textContent = x.n; const n2 = document.createElement("small"); n2.textContent = x.m.join(", ") + (x.lv ? " · " + x.lv : "") + " · " + x.from;
+          const n1 = document.createElement("b"); n1.textContent = x.n; const n2 = document.createElement("small"); n2.textContent = x.m.join(", ") + " · " + x.e.join(", ") + (x.lv ? " · " + x.lv : "") + " · " + x.from;
           const tx = document.createElement("span"); tx.className = "hit-tx"; tx.append(n1, n2); b.append(thumb(x.ph, 60, x.pa || (x.src !== "bacheca" && phAn(x.n))), tx);
           b.addEventListener("click", () => { const it = {n: x.n, s: x.s, r: x.r, p: x.p, src: x.src}; persist(Object.assign({}, L, {items: L.items.concat([it])})); });
           res.appendChild(b);
@@ -1144,6 +1148,7 @@ function renderDay(){
       q.addEventListener("input", () => { pk.q = q.value; draw(); });
       sc.addEventListener("change", () => { pk.c = sc.value; draw(); });
       sm.addEventListener("change", () => { pk.m = sm.value; draw(); });
+      se.addEventListener("change", () => { pk.e = se.value; draw(); });
       add.append(q, fr, cnt, res); draw();
     }
     card.appendChild(add);
@@ -1167,7 +1172,14 @@ function phOf(n){ if (!PH){ PH = {}; DATA.forEach(x => { if (x.ph >= 0) PH[norm(
 function phAn(n){ phOf(n); return (PH[norm(n)] || [])[1] === 1; }
 
 /* ---------- muscoli ---------- */
-const pk = {open: false, q: "", c: "", m: ""};
+const pk = {open: false, q: "", c: "", m: "", e: ""};
+// attrezzi in ordine di quanti esercizi li usano, così sbarra, anelli, parallele, manubri e bilanciere stanno in cima
+const EQ_ORD = (() => { const c = {}; DATA.forEach(d => d.e.forEach(e => { c[e] = (c[e] || 0) + 1; })); return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b, "it")); })();
+// gli esercizi del piano non hanno il campo attrezzi: si deduce dal nome
+function guessEq(n){ const t = [[/anell|ring|muscle.?up/i, "Anelli"], [/sbarra|trazion|chin.?up|pull.?up|front lever|toes to bar|hang/i, "Sbarra"], [/parallel|dip|l-sit|v-sit|planche/i, "Parallele"],
+  [/manubr|dumbbell|db/i, "Manubri"], [/bilancier|barbell|stacco|panca piana|squat con bilanciere/i, "Bilanciere"], [/kettlebell|kb|swing|turkish|slancio/i, "Kettlebell"], [/panca|bench/i, "Panca"],
+  [/box|step-?up|salto sul/i, "Box"], [/banda|band|elastic/i, "Banda"], [/landmine/i, "Landmine"], [/rullo|foam/i, "Rullo"], [/zavorr/i, "Zavorra"], [/palla medica|slam|wall ball/i, "Palla medica"], [/corda|rope/i, "Corda"], [/muro|parete|wall/i, "Muro"], [/slider/i, "Slider"]]
+  .filter(x => x[0].test(n)).map(x => x[1]); return t.length ? t : ["Corpo libero"]; }
 const norm = t => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const MUSCLES = ["Petto","Spalle","Tricipiti","Dorsali","Bicipiti","Avambracci","Core","Obliqui","Lombari","Flessori dell'anca","Quadricipiti","Glutei","Femorali","Adduttori","Polpacci","Cardio","Mobilità"];
 function guessCat(n){ return /pallof|woodchop|plank|hollow|dragon|carry|windmill|leg raise|knee raise|l-sit/i.test(n) ? "Core" : /squat|affondo|stacco|hip thrust|step-up|cossack|wall sit|isometria al muro|bulgarian/i.test(n) ? "Gambe"
