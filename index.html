@@ -269,6 +269,7 @@ h4.fase+.ex{border-top:0}
 .cd-disp{font:800 clamp(3.4rem,18vw,5rem)/1 var(--display);font-variant-numeric:tabular-nums;text-align:center;margin:12px 0 2px;color:var(--fg)}
 .cd[data-phase="work"] .cd-disp{color:var(--accent)}
 .cd[data-phase="rest"] .cd-disp{color:var(--new)}
+.cd[data-phase="prep"] .cd-disp{color:var(--warn)}
 .cd[data-phase="done"] .cd-disp{color:var(--muted)}
 .cd-ph{text-align:center;color:var(--muted);font-size:.95rem;margin-bottom:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
 .cd-in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -1776,6 +1777,8 @@ function genSession(){
 
 /* ---------- countdown ---------- */
 const cd = {name: "", work: 30, rest: 60, sets: 3, phase: "idle", set: 1, left: 0, end: 0, run: false, tick: null};
+const PREP = 3;        // secondi per arrivare all'attrezzo e mettersi in posizione, prima della prima serie (26 dic 2026)
+const PREAVVISO = 5;   // allarme a 5" dalla fine del workout e a 5" dall'inizio della serie successiva
 let actx = null, wlock = null;
 function beep(f, ms){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain();
   o.frequency.value = f; g.gain.value = .15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + ms/1000); } catch(e){} try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
@@ -1788,13 +1791,18 @@ function openCd(e){
   const m2 = spec.match(/\/\s*(\d+)\s*(?:s\b|"|')/); if (m2) cd.rest = /'/.test(spec.split("/")[1]) ? Number(m2[1])*60 : Number(m2[1]);
   cd.phase = "idle"; cd.set = 1; cd.left = cd.work || cd.rest; renderCd(); $("d_cd").scrollIntoView({behavior: "smooth", block: "nearest"});
 }
-function startPhase(ph){ cd.phase = ph; cd.left = ph === "work" ? cd.work : cd.rest; cd.end = Date.now() + cd.left*1000; beep(ph === "work" ? 880 : 520, 250); }
+function allarme(){ beep(880, 160); setTimeout(() => beep(880, 160), 230); setTimeout(() => beep(880, 160), 460); }
+function startPhase(ph){ cd.phase = ph; cd.left = ph === "work" ? cd.work : ph === "prep" ? PREP : cd.rest; cd.end = Date.now() + cd.left*1000; beep(ph === "work" ? 880 : ph === "prep" ? 440 : 520, 250); }
 function stepCd(){
   cd.left = Math.max(0, Math.ceil((cd.end - Date.now())/1000));
-  if (cd.left > 0 && cd.left <= 3 && cd.left !== cd._last){ beep(660, 90); }
+  if (cd.left !== cd._last && cd.phase !== "prep"){
+    if (cd.left === PREAVVISO) allarme();                          // 5" alla fine del workout / all'inizio della serie dopo
+    else if (cd.left > 0 && cd.left < PREAVVISO) beep(660, 90);    // 4-3-2-1
+  } else if (cd.left !== cd._last && cd.left > 0) beep(660, 90);   // posizionamento: 3-2-1
   cd._last = cd.left;
   if (cd.left === 0){
-    if (cd.phase === "work"){ if (cd.set >= cd.sets){ finishCd(); return; } if (cd.rest) startPhase("rest"); else { cd.set++; startPhase("work"); } }
+    if (cd.phase === "prep"){ startPhase("work"); }
+    else if (cd.phase === "work"){ if (cd.set >= cd.sets){ finishCd(); return; } if (cd.rest) startPhase("rest"); else { cd.set++; startPhase("work"); } }
     else { cd.set++; if (cd.set > cd.sets){ finishCd(); return; } if (cd.work) startPhase("work"); else startPhase("rest"); }
   }
   paintCd();
@@ -1804,7 +1812,7 @@ function stopCd(){ cd.run = false; clearInterval(cd.tick); try { wlock && wlock.
 async function toggleCd(){
   if (cd.run){ cd.run = false; clearInterval(cd.tick); cd.left = Math.max(0, Math.ceil((cd.end - Date.now())/1000)); renderCd(); return; }
   readCdInputs();
-  if (cd.phase === "idle" || cd.phase === "done"){ cd.set = 1; startPhase(cd.work ? "work" : "rest"); }
+  if (cd.phase === "idle" || cd.phase === "done"){ cd.set = 1; startPhase(cd.work ? "prep" : "rest"); }
   else cd.end = Date.now() + cd.left*1000;
   cd.run = true; clearInterval(cd.tick); cd.tick = setInterval(stepCd, 200);
   try { wlock = await navigator.wakeLock.request("screen"); } catch(e){}
@@ -1814,7 +1822,7 @@ function readCdInputs(){ const v = id => Math.max(0, Math.round(Number($(id).val
 function paintCd(){
   const el = $("cd_disp"); if (!el) return;
   const m = Math.floor(cd.left/60), x = cd.left%60; el.textContent = m + ":" + String(x).padStart(2,"0");
-  const ph = $("cd_ph"); ph.textContent = cd.phase === "work" ? "Lavoro · serie " + cd.set + " di " + cd.sets : cd.phase === "rest" ? "Recupero · prossima serie " + Math.min(cd.set+1, cd.sets) + " di " + cd.sets : cd.phase === "done" ? "Finito" : "Pronto";
+  const ph = $("cd_ph"); ph.textContent = cd.phase === "prep" ? "Posizionati · serie " + cd.set + " di " + cd.sets : cd.phase === "work" ? "Workout · serie " + cd.set + " di " + cd.sets : cd.phase === "rest" ? "Recupero · prossima serie " + Math.min(cd.set+1, cd.sets) + " di " + cd.sets : cd.phase === "done" ? "Finito" : "Pronto · " + PREP + "\" per posizionarti, poi parte il workout";
   $("cd_box").dataset.phase = cd.phase;
 }
 function renderCd(){
@@ -1822,7 +1830,7 @@ function renderCd(){
   const c = document.createElement("div"); c.className = "card cd"; c.id = "cd_box";
   c.innerHTML = '<div class="cd-head"><b class="cd-name"></b><button class="btn ghost" type="button" id="cd_x">Chiudi</button></div>'
     + '<div class="cd-disp" id="cd_disp" aria-live="off"></div><div class="cd-ph" id="cd_ph"></div>'
-    + '<div class="cd-in"><label>Lavoro (s)<input type="number" id="cd_w" min="0" inputmode="numeric"></label><label>Recupero (s)<input type="number" id="cd_r" min="0" inputmode="numeric"></label><label>Serie<input type="number" id="cd_s" min="1" inputmode="numeric"></label></div>'
+    + '<div class="cd-in"><label>Workout (s)<input type="number" id="cd_w" min="0" inputmode="numeric"></label><label>Recupero (s)<input type="number" id="cd_r" min="0" inputmode="numeric"></label><label>Serie<input type="number" id="cd_s" min="1" inputmode="numeric"></label></div>'
     + '<div class="row"><button class="btn" type="button" id="cd_go"></button><button class="btn ghost" type="button" id="cd_rs">Azzera</button></div>';
   c.querySelector(".cd-name").textContent = cd.name; box.appendChild(c);
   $("cd_w").value = cd.work; $("cd_r").value = cd.rest; $("cd_s").value = cd.sets;
