@@ -270,6 +270,8 @@ h4.fase+.ex{border-top:0}
 .cd[data-phase="work"] .cd-disp{color:var(--accent)}
 .cd[data-phase="rest"] .cd-disp{color:var(--new)}
 .cd[data-phase="prep"] .cd-disp{color:var(--warn)}
+.cd[data-conta="1"] .cd-disp{color:var(--warn);font-size:clamp(5rem,30vw,8rem);animation:cdpop .6s ease-out}
+@keyframes cdpop{0%{transform:scale(1.5);opacity:.4}100%{transform:scale(1);opacity:1}}
 .cd[data-phase="done"] .cd-disp{color:var(--muted)}
 .cd-ph{text-align:center;color:var(--muted);font-size:.95rem;margin-bottom:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
 .cd-in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -529,7 +531,7 @@ input,select,textarea{border-color:var(--hair-2);background:color-mix(in srgb,va
     <div id="d_sum"></div>
     <article class="card" id="d_card"></article>
     <p class="note" id="d_note" hidden></p>
-    <p class="foot">Gli allenamenti fatti sono in <a href="#archivio">Report → Archivio</a>. Versione <span id="versione">2026-12-26 · 12:58</span>.</p>
+    <p class="foot">Gli allenamenti fatti sono in <a href="#archivio">Report → Archivio</a>. Versione <span id="versione">2026-12-26 · 13:02</span>.</p>
   </section>
 
   <section data-view="esercizi" hidden>
@@ -1783,8 +1785,8 @@ function genSession(){
 
 /* ---------- countdown ---------- */
 const cd = {name: "", work: 30, rest: 60, sets: 3, phase: "idle", set: 1, left: 0, end: 0, run: false, tick: null};
-const PREP = 3;        // secondi per arrivare all'attrezzo e mettersi in posizione, prima della prima serie (26 dic 2026)
-const PREAVVISO = 5;   // allarme a 5" dalla fine del workout e a 5" dall'inizio della serie successiva
+const PREP = 5;   // premuto Avvia: 5-4-3-2-1 a voce alta (cifra grande + bip), poi parte il workout (26 dic 2026)
+const CONTA = 5;  // gli ultimi 5" di workout e di recupero si contano allo stesso modo, cifra grande + bip
 let actx = null, wlock = null;
 // Il contesto audio va creato e ripreso dentro un tocco (iPhone e Android lo pretendono), e ripreso se il sistema lo sospende.
 function audio(){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch(e){} return actx; }
@@ -1804,14 +1806,13 @@ function openCd(e, t){
   if (t){ cd.work = t[0]; cd.rest = t[1]; cd.sets = t[2]; cd.name = e.n + " · " + t[3]; }
   cd.phase = "idle"; cd.set = 1; cd.left = cd.work || cd.rest; renderCd(); $("d_cd").scrollIntoView({behavior: "smooth", block: "nearest"});
 }
-function allarme(){ beep(988, 180, .6); setTimeout(() => beep(988, 180, .6), 260); setTimeout(() => beep(988, 180, .6), 520); try { navigator.vibrate && navigator.vibrate([180, 80, 180, 80, 180]); } catch(e){} }
-function startPhase(ph){ cd.phase = ph; cd.left = ph === "work" ? cd.work : ph === "prep" ? PREP : cd.rest; cd.end = Date.now() + cd.left*1000; beep(ph === "work" ? 880 : ph === "prep" ? 440 : 520, 350, .5); }
+function conta(){ beep(cd.phase === "prep" ? 740 : 660, 140, .5); }   // un bip per ogni numero del conto alla rovescia
+function startPhase(ph){ cd.phase = ph; cd.left = ph === "work" ? cd.work : ph === "prep" ? PREP : cd.rest; cd.end = Date.now() + cd.left*1000; cd._last = cd.left;
+  if (ph === "prep") conta(); else { beep(ph === "work" ? 988 : 520, 450, .7); try { navigator.vibrate && navigator.vibrate(ph === "work" ? [250, 80, 250] : 250); } catch(e){} }
+  if (ph !== "prep" && cd.left > 0 && cd.left <= CONTA) conta(); }
 function stepCd(){
   cd.left = Math.max(0, Math.ceil((cd.end - Date.now())/1000));
-  if (cd.left !== cd._last && cd.phase !== "prep"){
-    if (cd.left === PREAVVISO) allarme();                          // 5" alla fine del workout / all'inizio della serie dopo
-    else if (cd.left > 0 && cd.left < PREAVVISO) beep(660, 90);    // 4-3-2-1
-  } else if (cd.left !== cd._last && cd.left > 0) beep(660, 90);   // posizionamento: 3-2-1
+  if (cd.left !== cd._last && cd.left > 0 && cd.left <= CONTA) conta();   // 5-4-3-2-1: prima di partire, a fine workout, a fine recupero
   cd._last = cd.left;
   if (cd.left === 0){
     if (cd.phase === "prep"){ startPhase("work"); }
@@ -1835,9 +1836,13 @@ async function toggleCd(){
 function readCdInputs(){ const v = id => Math.max(0, Math.round(Number($(id).value) || 0)); cd.work = v("cd_w"); cd.rest = v("cd_r"); cd.sets = Math.max(1, v("cd_s")); }
 function paintCd(){
   const el = $("cd_disp"); if (!el) return;
-  const m = Math.floor(cd.left/60), x = cd.left%60; el.textContent = m + ":" + String(x).padStart(2,"0");
-  const ph = $("cd_ph"); ph.textContent = cd.phase === "prep" ? "Posizionati · serie " + cd.set + " di " + cd.sets : cd.phase === "work" ? "Workout · serie " + cd.set + " di " + cd.sets : cd.phase === "rest" ? (cd.sets > 1 ? "Recupero · prossima serie " + Math.min(cd.set+1, cd.sets) + " di " + cd.sets : "Recupero") : cd.phase === "done" ? "Finito" : cd.work ? "Pronto · " + PREP + "\" per posizionarti, poi parte il workout" : "Pronto · parte il recupero";
-  $("cd_box").dataset.phase = cd.phase;
+  const m = Math.floor(cd.left/60), x = cd.left%60, box = $("cd_box");
+  const contando = cd.left > 0 && cd.left <= CONTA && (cd.phase === "prep" || cd.phase === "work" || cd.phase === "rest");
+  const testo = contando ? String(cd.left) : m + ":" + String(x).padStart(2,"0");
+  if (el.textContent !== testo){ el.textContent = testo; if (contando){ el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; } }  // la cifra "salta" a ogni numero
+  box.dataset.conta = contando ? "1" : "";
+  const ph = $("cd_ph"); ph.textContent = cd.phase === "prep" ? "Pronti · parte il workout, serie " + cd.set + " di " + cd.sets : cd.phase === "work" ? "Workout · serie " + cd.set + " di " + cd.sets : cd.phase === "rest" ? (cd.sets > 1 ? "Recupero · prossima serie " + Math.min(cd.set+1, cd.sets) + " di " + cd.sets : "Recupero") : cd.phase === "done" ? "Finito" : cd.work ? "Pronto · premi Avvia: " + PREP + "-4-3-2-1 e parte il workout" : "Pronto · parte il recupero";
+  box.dataset.phase = cd.phase;
 }
 function renderCd(){
   const box = $("d_cd"); box.innerHTML = ""; if (!cd.name) return;
