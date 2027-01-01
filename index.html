@@ -279,6 +279,9 @@ h4.fase+.ex{border-top:0}
 .cd-in input{width:100%}
 .th{flex:none;border-radius:8px;background-color:var(--c1-soft);background-image:url("thumbs.jpg");background-repeat:no-repeat}
 .th.none{background-image:none}
+.prop{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;font-size:.84rem;color:var(--text)}
+.prop span{font-weight:600}.prop small{color:var(--muted);font-size:.78rem}
+.prop .usa{border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);font:700 .78rem var(--text);padding:3px 9px;cursor:pointer}
 .th{position:relative}
 .th.an::after{content:"simile";position:absolute;left:3px;bottom:3px;font:600 9px/1 var(--text);padding:2px 4px;border-radius:4px;background:rgba(0,0,0,.75);color:#fff;letter-spacing:.02em}
 .tcell{display:flex;align-items:flex-start}
@@ -531,7 +534,7 @@ input,select,textarea{border-color:var(--hair-2);background:color-mix(in srgb,va
     <div id="d_sum"></div>
     <article class="card" id="d_card"></article>
     <p class="note" id="d_note" hidden></p>
-    <p class="foot">Gli allenamenti fatti sono in <a href="#archivio">Report → Archivio</a>. Versione <span id="versione">2026-12-28 · 17:26</span>.</p>
+    <p class="foot">Gli allenamenti fatti sono in <a href="#archivio">Report → Archivio</a>. Versione <span id="versione">2027-01-01 · 12:31</span>.</p>
   </section>
 
   <section data-view="esercizi" hidden>
@@ -616,6 +619,7 @@ input,select,textarea{border-color:var(--hair-2);background:color-mix(in srgb,va
       <li><b>Pausa minima.</b> Un esercizio tolto torna solo dopo un ciclo intero di pausa.</li>
       <li><b>Le skill non ruotano.</b> Cambia solo il gradino della scala, deciso dal test.</li>
       <li><b>Struttura della seduta (Ciclo 3).</b> Mobilità e 3' di core, pliometria, skill al gradino attuale, poi pesi, anelli e corpo libero, e in chiusura il VO2max: lun-gio un finisher di 4-6', nel weekend i due blocchi veri al posto del corpo libero. W1-2 di rientro: 2 e poi 3 serie, carichi -20% e -10%.</li>
+      <li><b>La proposta dalla volta scorsa.</b> Quello che scrivi nel campo "Carico o note" di un esercizio (per esempio <i>4x6 22,5 kg</i>, <i>8-8-7</i>, <i>45"</i>) torna la volta dopo, sotto lo stesso esercizio, già adattato alla settimana: rientro −10% di carico o tempo; accumulo +1 ripetizione per serie fino al tetto del range, poi +1 passo di carico (0,5 kg fino a 8 kg, 1 kg fino a 20, 2,5 kg fino a 40, 5 kg oltre) ripartendo dal basso del range; controllo uguale; intensificazione +1 passo di carico a ripetizioni ferme (o +5" sui tempi); scarico −10% di carico, serie −40%, tempi −30%. Se la seduta precedente aveva RPE 9 o più, si ripete uguale. La riga dice sempre di quanto è cambiato; "Usa" lo scrive nella nota, tu correggi se serve.</li>
       <li><b>Stesso schema di carico.</b> W1-3 accumulo, W4 controllo con test di controllo, W5-7 intensificazione, W8 scarico e test completo. La scheda Oggi lo ricorda da sola, con il programma dei test e le spunte.</li>
       <li><b>Cambio dei lift principali</b> solo dopo il test del Ciclo 4, se due test di fila sono fermi.</li>
     </ol></div>
@@ -1394,12 +1398,19 @@ function renderDay(){
     if (serveInizio(L)) row.classList.add("locked");
     const lab = document.createElement("label"); lab.htmlFor = cb.id;
     const nm = document.createElement("div"); nm.className = "nm"; nm.textContent = e.n;
+    const edit = fn => { const items = L.items.map(x => Object.assign({}, x)); fn(items); persist(Object.assign({}, L, {items})); };
     const sp = document.createElement("div"); sp.className = "sp";
     sp.textContent = [e.s, fase === "mob" ? "lento, senza fatica" : fase === "str" ? "respira, tensione senza dolore" : "", e.r ? "RPE "+e.r : "", e.p ? "riposo "+e.p : "", e.src && e.src !== L.base ? "da "+(LBL[e.src] || (e.src === "ses" ? "sessione" : "bacheca")) : ""].filter(Boolean).join(" · ");
-    const lt = document.createElement("div"); lt.className = "lab-tx"; lt.append(nm, sp); lab.className = "lab"; const pf = phOf(e.n); if (pf != null) lab.append(thumb(pf, 76, phAn(e.n))); lab.append(lt);
+    const lt = document.createElement("div"); lt.className = "lab-tx"; lt.append(nm, sp); lab.className = "lab";
+    if (fase === "main" && !e.test && !L.chiuso && !e.done){ const un = ultimaNota(e.n, day); if (un){
+      const pr = document.createElement("div"); pr.className = "prop"; const pp = proposta(un, cycleInfo(day), e.s);
+      const q = document.createElement("span"); q.textContent = "Volta scorsa (" + ggm(un.day) + "): " + un.load + (pp ? " → oggi " + pp.testo : ""); pr.appendChild(q);
+      if (pp){ const c2 = document.createElement("small"); c2.textContent = pp.come; pr.appendChild(c2);
+        if (!e.load){ const ub = document.createElement("button"); ub.type = "button"; ub.className = "usa"; ub.textContent = "Usa"; ub.title = "Scrive la proposta nel campo della nota";
+          ub.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); edit(it => it[i].load = pp.testo); }); pr.appendChild(ub); } }
+      lt.appendChild(pr); } } const pf = phOf(e.n); if (pf != null) lab.append(thumb(pf, 76, phAn(e.n))); lab.append(lt);
     const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn ghost"; rm.textContent = "Togli"; rm.setAttribute("aria-label", "Togli "+e.n);
-    const ld = document.createElement("input"); ld.type = "text"; ld.className = "ld"; ld.id = "ld_"+day+"_"+i; ld.placeholder = "Carico o note (+10 kg)"; ld.value = e.load || ""; ld.maxLength = 60;
-    const edit = fn => { const items = L.items.map(x => Object.assign({}, x)); fn(items); persist(Object.assign({}, L, {items})); };
+    const ld = document.createElement("input"); ld.type = "text"; ld.className = "ld"; ld.id = "ld_"+day+"_"+i; ld.placeholder = "Note: 4x6 22,5 kg · 8-8-7 · 45\""; ld.value = e.load || ""; ld.maxLength = 60;
     cb.addEventListener("change", () => { if (serveInizio(L)){ cb.checked = !!e.done; ricordaInizio(); return; } edit(it => it[i].done = cb.checked); });
     ld.addEventListener("change", () => edit(it => it[i].load = ld.value.trim()));
     rm.addEventListener("click", () => edit(it => it.splice(i, 1)));
@@ -1635,6 +1646,68 @@ function guessEq(n){ const t = [[/anell|ring|muscle.?up/i, "Anelli"], [/sbarra|t
   [/box|step-?up|salto sul/i, "Box"], [/banda|band|elastic/i, "Banda"], [/landmine/i, "Landmine"], [/rullo|foam/i, "Rullo"], [/zavorr/i, "Zavorra"], [/palla medica|slam|wall ball/i, "Palla medica"], [/corda|rope/i, "Corda"], [/muro|parete|wall/i, "Muro"], [/slider/i, "Slider"]]
   .filter(x => x[0].test(n)).map(x => x[1]); return t.length ? t : ["Corpo libero"]; }
 const norm = t => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+/* ---------- proposta dalla volta scorsa (1 gen 2027) ----------
+   La nota scritta nel campo "Carico o note" di un esercizio viene riletta la volta successiva che lo stesso esercizio
+   torna in Oggi, e trasformata in una proposta secondo la settimana del ciclo. Formati letti: "22,5 kg", "4x6",
+   "8-8-7" (ripetizioni per serie), 45" / 45 s / 1'30. Quello che non si legge resta solo come promemoria. */
+function ultimaNota(nome, day){
+  const k = norm(nome); let best = null;
+  Object.values(logs).forEach(L => { if (L.draft || !L.data || L.data >= day) return;
+    (L.items || []).forEach(i => { if (i.load && norm(i.n) === k && (!best || L.data > best.day)) best = {day: L.data, load: i.load, rpe: +L.rpe || 0, spec: i.s || ""}; }); });
+  return best;
+}
+function leggiNota(t){
+  const o = {raw: t}; let m;
+  if ((m = /(\d+(?:[.,]\d+)?)\s*kg/i.exec(t))) o.kg = parseFloat(m[1].replace(",", "."));
+  const senzaKg = t.replace(/(\d+(?:[.,]\d+)?)\s*kg/ig, " ");
+  if ((m = /(\d+)\s*x\s*(\d+)(?!["'\d])/i.exec(senzaKg))){ o.sets = +m[1]; o.reps = Array(+m[1]).fill(+m[2]); }
+  else if ((m = /(\d+)\s*x\s*(?=\d+\s*['"])/i.exec(senzaKg))) o.sets = +m[1];   // 4x2'30": serie davanti a un tempo
+  else if ((m = /\b(\d{1,2}(?:\s*[-\/]\s*\d{1,2}){1,})\b(?!\s*(?:"|''|s\b|sec|'))/.exec(senzaKg))) o.reps = m[1].split(/[-\/]/).map(x => +x.trim());
+  if ((m = /(\d+)'\s*(\d+)?(?!\d)/.exec(senzaKg))) o.sec = +m[1] * 60 + (+(m[2] || 0));
+  else if ((m = /(\d+)\s*(?:"|''|s\b|sec)/i.exec(senzaKg))) o.sec = +m[1];
+  if (!o.reps && !o.kg && !o.sec && (m = /^\s*(\d{1,2})\s*(?:rip|reps?)?\s*$/i.exec(senzaKg))) o.reps = [+m[1]];
+  return o;
+}
+const fmtKg = k => (Math.round(k * 2) / 2).toString().replace(".", ",") + " kg";
+const fmtSec = s => s >= 60 ? Math.floor(s / 60) + "'" + (s % 60 ? String(s % 60).padStart(2, "0") + '"' : "") : s + '"';
+function passoKg(k){ return k > 40 ? 5 : k > 20 ? 2.5 : k > 8 ? 1 : 0.5; }   // bilanciere grosso, bilanciere, manubri, cavigliere
+function proposta(nota, ci, spec){
+  const n = leggiNota(nota.load), f = fase(ci.c, ci.w), rg = /(\d+)\s*x\s*(\d+)(?:\s*-\s*(\d+))?(?!["'\d])/.exec(spec || "");
+  const lo = rg ? +rg[2] : null, hi = rg ? +(rg[3] || rg[2]) : null, sets = n.sets || (rg ? +rg[1] : (n.reps ? n.reps.length : null));
+  const out = {f, testo: "", come: "", kg: n.kg, reps: n.reps ? n.reps.slice() : null, sec: n.sec, sets};
+  if (n.kg == null && !n.reps && n.sec == null) return null;
+  const tetto = n.reps && hi != null && n.reps.every(r => r >= hi);
+  let dk = 0, dr = 0, ds = 0, perche = "";
+  if (nota.rpe >= 9 && (f === "accumulo" || f === "intensificazione" || f === "rientro")){ perche = "RPE " + nota.rpe + " la volta scorsa: si ripete uguale"; }
+  else if (f === "rientro"){ if (n.kg != null) dk = -Math.max(passoKg(n.kg), Math.round(n.kg * 0.1 / passoKg(n.kg)) * passoKg(n.kg)); else if (n.sec != null) ds = -Math.max(5, Math.round(n.sec * 0.1 / 5) * 5); perche = "rientro: −10%"; }
+  else if (f === "accumulo"){ if (n.reps && !tetto) { dr = 1; perche = "accumulo: +1 ripetizione per serie"; }
+    else if (n.kg != null){ dk = passoKg(n.kg); if (tetto && lo != null && hi > lo) out.reps = n.reps.map(() => lo); perche = "accumulo: +" + fmtKg(dk) + (tetto && hi > lo ? ", ripetizioni da capo dal basso del range" : tetto ? ", ripetizioni ferme" : ""); }
+    else if (n.sec != null){ ds = 5; perche = 'accumulo: +5"'; }
+    else if (n.reps && tetto){ perche = "al tetto del range: aggiungi zavorra o passa alla variante più difficile"; } }
+  else if (f === "controllo"){ perche = "settimana di controllo: uguale alla volta scorsa"; }
+  else if (f === "intensificazione"){ if (n.kg != null){ dk = passoKg(n.kg); perche = "intensificazione: +" + fmtKg(dk) + ", stesse ripetizioni"; }
+    else if (n.sec != null){ ds = 5; perche = 'intensificazione: +5"'; }
+    else if (n.reps && !tetto){ dr = 1; perche = "intensificazione: +1 ripetizione per serie"; }
+    else { perche = "al tetto del range senza carico: passa alla variante più difficile"; } }
+  else if (f === "scarico"){ const pz = []; if (n.kg != null){ dk = -Math.max(passoKg(n.kg), Math.round(n.kg * 0.1 / passoKg(n.kg)) * passoKg(n.kg)); pz.push("−10% carico"); }
+    if (n.sec != null){ ds = -Math.max(5, Math.round(n.sec * 0.3 / 5) * 5); pz.push("tempi −30%"); }
+    if (sets && sets > 2){ out.sets = Math.max(2, Math.ceil(sets * 0.6)); pz.push("serie −40%"); }
+    perche = "scarico: " + (pz.length ? pz.join(", ") : "uguale, è già poco"); }
+  if (out.kg != null) out.kg = Math.max(0, out.kg + dk);
+  if (out.reps && dr) out.reps = out.reps.map(r => Math.min(hi != null ? hi : 99, r + dr));
+  if (out.sec != null) out.sec = Math.max(5, out.sec + ds);
+  if (!out.reps && lo != null && out.sets && out.sec == null && (n.kg != null)) out.reps = Array(out.sets).fill(lo);   // "14 kg" su 3x10: le ripetizioni sono quelle della scheda
+  if (out.reps && out.sets && out.sets !== out.reps.length) out.reps = Array(out.sets).fill(out.reps[0]);
+  const parti = [];
+  if (out.reps) parti.push(out.reps.every(r => r === out.reps[0]) ? out.reps.length + "x" + out.reps[0] : out.reps.join("-"));
+  else if (out.sets && out.sec == null) parti.push(out.sets + " serie");
+  if (out.kg != null) parti.push(fmtKg(out.kg));
+  if (out.sec != null) parti.push((out.sets && !out.reps ? out.sets + "x" : "") + fmtSec(out.sec));
+  out.testo = parti.join(" · ");
+  const delta = [dk ? (dk > 0 ? "+" : "−") + fmtKg(Math.abs(dk)) : "", dr ? "+" + dr + " rip" : "", ds ? (ds > 0 ? "+" : "−") + fmtSec(Math.abs(ds)) : "", out.sets && sets && out.sets !== sets ? sets + "→" + out.sets + " serie" : ""].filter(Boolean).join(", ");
+  out.come = (delta ? delta + " · " : "uguale · ") + perche;
+  return out;
+}
 const MUSCLES = ["Petto","Spalle","Tricipiti","Dorsali","Bicipiti","Avambracci","Core","Obliqui","Lombari","Flessori dell'anca","Quadricipiti","Glutei","Femorali","Adduttori","Polpacci","Cardio","Mobilità"];
 function guessCat(n){ return /pallof|woodchop|plank|hollow|dragon|carry|windmill|leg raise|knee raise|l-sit/i.test(n) ? "Core" : /squat|affondo|stacco|hip thrust|step-up|cossack|wall sit|isometria al muro|bulgarian/i.test(n) ? "Gambe"
   : /trazion|chin|row|rematore|pull/i.test(n) ? "Trazione" : /push|piegament|press|panca|dip/i.test(n) ? "Spinta"
