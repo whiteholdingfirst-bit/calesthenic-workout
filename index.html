@@ -60,9 +60,16 @@ h3{font:700 1.15rem/1.15 var(--display);margin:0}
 .hero::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--verde) 0 33.4%,#fff 33.4% 66.7%,var(--rosso) 66.7%)}
 .hero-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .hero-top .nav{all:unset;box-sizing:border-box;cursor:pointer;width:46px;height:46px;flex:none;border-radius:12px;display:grid;place-items:center;font:600 1.6rem/1 var(--text);color:var(--fg);background:var(--c1-soft)}
-.profili{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
-.profili button{border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font:600 .84rem var(--text);padding:7px 14px;cursor:pointer}
-.profili button[aria-pressed="true"]{background:var(--accent);color:#05141f;border-color:var(--accent)}
+#profbox{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:flex-end;padding:70px 14px 14px;background:rgba(0,6,20,.6);backdrop-filter:blur(4px)}
+#profbox[hidden]{display:none}
+.pb-card{width:min(100%,320px);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 30px 60px -30px #000;padding:10px}
+.pb-card h3{margin:4px 6px 8px;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.pb-card .pb-p{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:var(--text);font:600 1rem var(--text);padding:10px 8px;border-radius:10px;cursor:pointer;text-align:left}
+.pb-card .pb-p[aria-current="true"]{background:var(--accent-soft);color:var(--accent)}
+.pb-card .pb-p i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 .9rem var(--display);font-style:normal;background:var(--line);color:var(--text)}
+.pb-card .pb-p[aria-current="true"] i{background:var(--accent);color:#05141f}
+.pb-card .pb-p small{display:block;font:400 .78rem var(--text);color:var(--muted)}
+.pb-card a.pb-l{display:block;margin:6px 0 0;padding:10px 8px;border-top:1px solid var(--line);color:var(--accent);font-weight:700;text-decoration:none}
 .prof-week{display:grid;gap:6px;margin:10px 0 0}.prof-week div{display:grid;grid-template-columns:44px 1fr;gap:10px;font-size:.9rem;padding:6px 0;border-bottom:1px solid var(--line)}
 .prof-week b{color:var(--accent);font:800 .8rem/1.4 var(--display);text-transform:uppercase}.prof-week span{color:var(--muted);display:block;font-size:.82rem}
 .hero-day{display:grid;text-align:center;gap:3px;min-width:0}
@@ -406,9 +413,9 @@ svg.wchart text{font:13px var(--text);fill:var(--muted)}
 .arch p{margin:6px 0 0;font-size:.88rem;color:var(--muted)}
 .item .mub{margin-top:6px;padding:4px 10px;min-height:0;font-size:.78rem}
 
-.brand .prof{margin-left:auto;align-self:center;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line);background:var(--surface);text-decoration:none}
-.brand .prof svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.brand .prof[aria-current="page"]{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.brand .prof{margin-left:auto;align-self:center;display:grid;justify-items:center;gap:3px;border:0;background:transparent;padding:0;cursor:pointer;color:var(--accent);font:inherit}
+.brand .prof svg{box-sizing:content-box;width:20px;height:20px;padding:9px;border-radius:50%;border:1px solid var(--line);background:var(--surface);stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.brand .prof .prof-nome{font:700 .68rem/1 var(--text);letter-spacing:.04em;color:var(--text)}
 .ses header{align-items:flex-start}
 .ses h3{font:800 1.15rem/1.1 var(--display);text-transform:uppercase;margin:0;letter-spacing:.01em}
 .ses .src{font-size:.8rem;color:var(--muted);margin:0 0 8px}
@@ -523,7 +530,7 @@ input,select,textarea{border-color:var(--hair-2);background:color-mix(in srgb,va
 </style>
 
 <div class="wrap">
-  <header class="brand"><h1>Calesthenic</h1><span class="muted">workout</span><a class="prof" href="#corpo" data-v="corpo" aria-label="Profilo e dati corporei" title="Profilo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg></a></header>
+  <header class="brand"><h1>Calesthenic</h1><span class="muted">workout</span><button type="button" class="prof" id="prof_btn" aria-haspopup="dialog" aria-label="Cambia profilo" title="Profilo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><span class="prof-nome" id="prof_nome"></span></button></header>
   <nav class="tabs" aria-label="Sezioni">
     <a href="#oggi" data-v="oggi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Oggi</a>
     <a href="#esercizi" data-v="esercizi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/></svg>Esercizi</a>
@@ -549,13 +556,12 @@ input,select,textarea{border-color:var(--hair-2);background:color-mix(in srgb,va
         </div>
       </div>
     </details>
-    <div class="profili" id="profili" role="group" aria-label="Profilo"></div>
     <div class="hero" id="d_hero"></div>
     <div id="d_cd"></div>
     <div id="d_sum"></div>
     <article class="card" id="d_card"></article>
     <p class="note" id="d_note" hidden></p>
-    <p class="foot">Gli allenamenti fatti sono in <a href="#archivio">Report → Archivio</a>. Versione <span id="versione">2027-01-02 · 07:56</span>.</p>
+    <p class="foot">Gli allenamenti fatti sono in <a href="#archivio">Report → Archivio</a>. Versione <span id="versione">2027-01-02 · 09:44</span>.</p>
   </section>
 
   <section data-view="esercizi" hidden>
@@ -902,7 +908,6 @@ function show(){
   const cur = (a, on) => { if (on) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); };
   document.querySelectorAll(".tabs a").forEach(a => cur(a, a.dataset.v === (NAVOF[v] || v)));
   document.querySelectorAll(".seg a").forEach(a => cur(a, a.dataset.v === v));
-  document.querySelectorAll(".brand .prof").forEach(a => cur(a, v === "corpo"));
 }
 addEventListener("hashchange", () => { show(); scrollTo(0, 0); });
 
@@ -2365,7 +2370,7 @@ function foodBox(f, ds){
 }
 function weighDue(){
   if (!loaded || !corpoLoaded) return null;
-  if (typeof PROF !== "undefined" && PROF) return null;  // profili Elisa/Kids: niente fabbisogno e previsioni, quindi niente richiami
+  if (typeof PROFILO !== "undefined" && PROFILO === "kids") return null;  // i ragazzi non hanno dati corporei ne' richiami alla pesata
   const p = weights();
   if (!prof && !p.length) return 'Inserisci i dati di partenza e l\'obiettivo nel <a href="#corpo">Profilo</a>: servono per fabbisogno e previsioni.';
   if (!p.length) return null;
@@ -2753,19 +2758,32 @@ async function connect(){
   $("se_min").addEventListener("change", e => { ss.min = e.target.value; renderSessioni(); });
   $("q").addEventListener("input", e => { st.q = e.target.value.trim(); renderEx(); });
   $("g_btn").addEventListener("click", genSession);
-  // profili: selettore in Oggi; per Elisa e Kids spariscono le parti che sono solo di Alessandro
-  const pr = $("profili"); Object.entries(NOMI_PROF).forEach(([k, nome]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = nome; b.setAttribute("aria-pressed", String(k === PROFILO));
-    b.addEventListener("click", () => { if (k !== PROFILO) cambiaProfilo(k); }); pr.appendChild(b); });
+  // profili: l'icona in alto a destra mostra chi e' dentro (nome sotto) e apre il menu per cambiare.
+  // Un profilo governa tutto: allenamenti, report, dati corporei, obiettivi e nutrizione vivono nella sua base dati.
+  $("prof_nome").textContent = NOMI_PROF[PROFILO];
+  const pb = document.createElement("div"); pb.id = "profbox"; pb.hidden = true; pb.setAttribute("role", "dialog"); pb.setAttribute("aria-label", "Profilo");
+  const pc = document.createElement("div"); pc.className = "pb-card"; const ph3 = document.createElement("h3"); ph3.textContent = "Chi si allena"; pc.appendChild(ph3);
+  const DESC = {ale: "Programma completo, cicli e skill", elisa: "Tonico: mobilita', forza leggera, drenaggio", kids: "Forza leggera per i ragazzi"};
+  Object.entries(NOMI_PROF).forEach(([k, nome]) => { const b = document.createElement("button"); b.type = "button"; b.className = "pb-p"; if (k === PROFILO) b.setAttribute("aria-current", "true");
+    const ini = document.createElement("i"); ini.textContent = nome[0]; const tx = document.createElement("span"); tx.textContent = nome; const sm = document.createElement("small"); sm.textContent = DESC[k] || ""; tx.appendChild(sm);
+    b.append(ini, tx); b.addEventListener("click", () => { if (k !== PROFILO) cambiaProfilo(k); else pb.hidden = true; }); pc.appendChild(b); });
+  if (PROFILO !== "kids"){ const l = document.createElement("a"); l.className = "pb-l"; l.href = "#corpo"; l.textContent = "Dati corporei, obiettivi e alimentazione \u203a"; l.addEventListener("click", () => { pb.hidden = true; }); pc.appendChild(l); }
+  pb.appendChild(pc); document.body.appendChild(pb);
+  pb.addEventListener("click", e => { if (e.target === pb) pb.hidden = true; });
+  $("prof_btn").addEventListener("click", () => { pb.hidden = !pb.hidden; });
+  addEventListener("keydown", e => { if (e.key === "Escape") pb.hidden = true; });
   if (PROF){
-    document.querySelectorAll('.tabs a[data-v="alimentazione"], .seg a[data-v="programma"], .seg a[data-v="rotazioni"], .seg a[data-v="skill"], .seg a[data-v="cardio"], .seg a[data-v="test"]').forEach(a => a.hidden = true);
+    // restano nascoste solo le parti che descrivono il programma di Alessandro (cicli, rotazioni, skill, cardio, test)
+    document.querySelectorAll('.seg a[data-v="programma"], .seg a[data-v="rotazioni"], .seg a[data-v="skill"], .seg a[data-v="cardio"], .seg a[data-v="test"]').forEach(a => a.hidden = true);
     document.querySelectorAll('.tabs a[data-v="rotazioni"]').forEach(a => a.href = "#calendario");
-    document.title = "Calesthenic · " + PROF.nome;
-    if (PROFILO === "kids") document.querySelectorAll(".brand .prof").forEach(a => a.hidden = true);  // dati corporei e deficit: non per i ragazzi
+    if (PROFILO === "kids") document.querySelectorAll('.tabs a[data-v="alimentazione"]').forEach(a => a.hidden = true);  // deficit calorico e dati corporei: non per i ragazzi
+    document.title = "Calesthenic \u00b7 " + PROF.nome;
     const box = $("prof_box"), c = document.createElement("div"); c.className = "card"; const h = document.createElement("h3"); h.textContent = "Programma di " + PROF.nome; const d = document.createElement("p"); d.className = "muted"; d.style.margin = "4px 0 0"; d.textContent = PROF.desc;
     const wk = document.createElement("div"); wk.className = "prof-week";
-    SESS.forEach(x => { const r = document.createElement("div"); const b = document.createElement("b"); b.textContent = x.l; const t = document.createElement("div"); t.textContent = x.t; const sp = document.createElement("span"); sp.textContent = x.ex.length ? x.ex.map(e => e.n.split(" (")[0] + (e.s ? " " + e.s : "")).join(" · ") : x.note; t.appendChild(sp); r.append(b, t); wk.appendChild(r); });
+    SESS.forEach(x => { const r = document.createElement("div"); const b = document.createElement("b"); b.textContent = x.l; const t = document.createElement("div"); t.textContent = x.t; const sp = document.createElement("span"); sp.textContent = x.ex.length ? x.ex.map(e => e.n.split(" (")[0] + (e.s ? " " + e.s : "")).join(" \u00b7 ") : x.note; t.appendChild(sp); r.append(b, t); wk.appendChild(r); });
     c.append(h, d, wk); box.appendChild(c);
-    if (["programma", "rotazioni", "skill", "cardio", "test", "alimentazione"].includes(location.hash.slice(1))) location.hash = "#oggi";
+    const via = ["programma", "rotazioni", "skill", "cardio", "test"].concat(PROFILO === "kids" ? ["alimentazione", "corpo"] : []);
+    if (via.includes(location.hash.slice(1))) location.hash = "#oggi";
   }
   if (window.installa) window.installa.avvio();
   setupCorpo(); show(); renderDay(); renderEx(); renderSkills(); renderSessioni(); renderProgressi(); setupForm(); renderHist(); renderLadders(); renderCorpo(); connect();
